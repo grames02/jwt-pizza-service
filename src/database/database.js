@@ -1,5 +1,6 @@
 const mysql = require("mysql2/promise");
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 const config = require("../config.js");
 const { StatusCodeError } = require("../endpointHelper.js");
 const { Role } = require("../model/model.js");
@@ -536,13 +537,18 @@ class DB {
         }
 
         if (!dbExists) {
+          // Seed the admin with a random password instead of a guessable default.
+          const adminPassword = crypto.randomBytes(18).toString("base64url");
           const defaultAdmin = {
             name: "常用名字",
             email: "a@jwt.com",
-            password: "admin",
+            password: adminPassword,
             roles: [{ role: Role.Admin }],
           };
-          this.addUser(defaultAdmin);
+          await this.addUser(defaultAdmin);
+          console.log(
+            `Created default admin a@jwt.com with generated password: ${adminPassword}`,
+          );
         }
       } finally {
         connection.end();

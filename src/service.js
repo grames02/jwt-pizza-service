@@ -9,6 +9,8 @@ const metrics = require("./metrics.js");
 const logger = require("./logger.js");
 
 const app = express();
+// Behind the AWS load balancer: use the client IP from X-Forwarded-For (one proxy hop).
+app.set("trust proxy", 1);
 app.use(metrics.requestTracker);
 app.use(express.json());
 app.use(logger.httpLogger);
@@ -57,9 +59,8 @@ app.use("*", (req, res) => {
 // Default error handler for all exceptions and errors.
 app.use((err, req, res, next) => {
   logger.errorLogger(err, req);
-  res
-    .status(err.statusCode ?? 500)
-    .json({ message: err.message, stack: err.stack });
+  // Never send the stack trace to the client; it is still recorded by the logger.
+  res.status(err.statusCode ?? 500).json({ message: err.message });
   next();
 });
 

@@ -6,19 +6,19 @@ function randomName() {
   return Math.random().toString(36).substring(2, 12);
 }
 
-const testUser = { name: 'pizza diner', email: 'reg@test.com', password: 'a' };
+const testUser = { name: 'pizza diner', email: 'reg@test.com', password: 'Passw0rd123' };
 const menuItem = { title: `${randomName()}`, description: `${randomName()}`, image: `${randomName()}`, price: 9.99 };
 
 let testUserAuthToken;
 let adminUser;
 
 async function createAdminUser() {
-  let user = { password: 'toomanysecrets', roles: [{ role: Role.Admin }] };
+  let user = { password: 'tooManySecrets1', roles: [{ role: Role.Admin }] };
   user.name = randomName();
   user.email = user.name + '@admin.com';
 
   user = await DB.addUser(user);
-  return { ...user, password: 'toomanysecrets' };
+  return { ...user, password: 'tooManySecrets1' };
 }
 
 

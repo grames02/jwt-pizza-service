@@ -74,6 +74,56 @@ authRouter.authenticateToken = (req, res, next) => {
   next();
 };
 
+// Password policy: at least 8 characters, containing a letter and a number.
+function passwordProblem(password) {
+  if (typeof password !== "string" || password.length < 8) {
+    return "password must be at least 8 characters";
+  }
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    return "password must contain at least one letter and one number";
+  }
+  return null;
+}
+
+// Login lockout: too many failed attempts for an email or from an IP blocks
+// further attempts from that source until the window expires.
+const MAX_FAILED_LOGINS_PER_EMAIL = 5;
+const MAX_FAILED_LOGINS_PER_IP = 20;
+const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
+const failedLogins = new Map();
+
+function lockoutKeys(req, email) {
+  return [`email:${String(email).toLowerCase()}`, `ip:${req.ip}`];
+}
+
+function isLockedOut(keys) {
+  const now = Date.now();
+  return keys.some((key) => {
+    const entry = failedLogins.get(key);
+    if (!entry) return false;
+    if (now - entry.first > LOCKOUT_WINDOW_MS) {
+      failedLogins.delete(key);
+      return false;
+    }
+    const max = key.startsWith("ip:")
+      ? MAX_FAILED_LOGINS_PER_IP
+      : MAX_FAILED_LOGINS_PER_EMAIL;
+    return entry.count >= max;
+  });
+}
+
+function recordFailedLogin(keys) {
+  const now = Date.now();
+  for (const key of keys) {
+    const entry = failedLogins.get(key);
+    if (!entry || now - entry.first > LOCKOUT_WINDOW_MS) {
+      failedLogins.set(key, { count: 1, first: now });
+    } else {
+      entry.count++;
+    }
+  }
+}
+
 // register
 authRouter.post(
   "/",
@@ -83,6 +133,10 @@ authRouter.post(
       return res
         .status(400)
         .json({ message: "name, email, and password are required" });
+    }
+    const problem = passwordProblem(password);
+    if (problem) {
+      return res.status(400).json({ message: problem });
     }
     const user = await DB.addUser({
       name,
@@ -100,13 +154,22 @@ authRouter.put(
   "/",
   asyncHandler(async (req, res) => {
     const { email, password } = req.body;
+    const keys = lockoutKeys(req, email);
+    if (isLockedOut(keys)) {
+      metrics.authAttempt(false);
+      return res
+        .status(429)
+        .json({ message: "too many failed login attempts, try again later" });
+    }
     let user;
     try {
       user = await DB.getUser(email, password);
     } catch (err) {
       metrics.authAttempt(false);
+      recordFailedLogin(keys);
       throw err;
     }
+    failedLogins.delete(keys[0]);
     metrics.authAttempt(true);
     const auth = await setAuth(user);
     res.json({ user: user, token: auth });
@@ -146,4 +209,4 @@ function readAuthToken(req) {
   return null;
 }
 
-module.exports = { authRouter, setAuthUser, setAuth };
+module.exports = { authRouter, setAuthUser, setAuth, passwordProblem };

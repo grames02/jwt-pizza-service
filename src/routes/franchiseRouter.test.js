@@ -2,7 +2,7 @@ const request = require('supertest');
 const app = require('../service');
 const { Role, DB } = require('../database/database.js');
 
-const testUser = { name: 'pizza diner', email: 'reg@test.com', password: 'a' };
+const testUser = { name: 'pizza diner', email: 'reg@test.com', password: 'Passw0rd123' };
 
 function randomName() {
     return Math.random().toString(36).substring(2, 12);
@@ -10,12 +10,12 @@ function randomName() {
 
 
 async function createAdminUser() {
-  let user = { password: 'toomanysecrets', roles: [{ role: Role.Admin }] };
+  let user = { password: 'tooManySecrets1', roles: [{ role: Role.Admin }] };
   user.name = randomName();
   user.email = user.name + '@admin.com';
 
   user = await DB.addUser(user);
-  return { ...user, password: 'toomanysecrets' };
+  return { ...user, password: 'tooManySecrets1' };
 }
 
 
